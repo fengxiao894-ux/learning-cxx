@@ -6,10 +6,14 @@ template<class T>
 struct Tensor4D {
     unsigned int shape[4];
     T *data;
-
+    unsigned int size = 1;
     Tensor4D(unsigned int const shape_[4], T const *data_) {
-        unsigned int size = 1;
+        
         // TODO: 填入正确的 shape 并计算 size
+        for (auto i = 0u; i < 4; ++i) {
+            shape[i] = shape_[i];
+            size *= shape[i];
+        }
         data = new T[size];
         std::memcpy(data, data_, size * sizeof(T));
     }
@@ -27,7 +31,32 @@ struct Tensor4D {
     // 例如，`this` 形状为 `[1, 2, 3, 4]`，`others` 形状为 `[1, 2, 1, 4]`，
     // 则 `this` 与 `others` 相加时，3 个形状为 `[1, 2, 1, 4]` 的子张量各自与 `others` 对应项相加。
     Tensor4D &operator+=(Tensor4D const &others) {
-        // TODO: 实现单向广播的加法
+        // 右边每一维必须与左边相等，或者长度为 1。
+        for (auto dim = 0u; dim < 4; ++dim) {
+            ASSERT(others.shape[dim] == shape[dim] || others.shape[dim] == 1,
+                   "Incompatible shapes for broadcasting");
+        }
+
+        // 遍历左边的四维坐标。
+        for (auto a = 0u; a < shape[0]; ++a) {
+            for (auto b = 0u; b < shape[1]; ++b) {
+                for (auto c = 0u; c < shape[2]; ++c) {
+                    for (auto d = 0u; d < shape[3]; ++d) {
+                        // 右边长度为 1 的维度重复使用坐标 0。
+                        auto oa = others.shape[0] == 1 ? 0u : a;
+                        auto ob = others.shape[1] == 1 ? 0u : b;
+                        auto oc = others.shape[2] == 1 ? 0u : c;
+                        auto od = others.shape[3] == 1 ? 0u : d;
+
+                        // 用各自的形状，把四维坐标换算成一维下标。
+                        auto index = ((a * shape[1] + b) * shape[2] + c) * shape[3] + d;
+                        auto other_index = ((oa * others.shape[1] + ob) * others.shape[2] + oc)
+                                             * others.shape[3] + od;
+                        data[index] += others.data[other_index];
+                    }
+                }
+            }
+        }
         return *this;
     }
 };
